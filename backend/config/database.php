@@ -11,7 +11,14 @@ try {
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ];
-    if ($sslCa !== '' && is_readable($sslCa)) {
+    $isTiDB = stripos($host, 'tidbcloud.com') !== false;
+    if ($isTiDB && $sslCa === '') {
+        throw new PDOException('DB_SSL_CA es obligatorio para conectarse a TiDB Cloud mediante TLS.');
+    }
+    if ($sslCa !== '') {
+        if (!is_file($sslCa) || !is_readable($sslCa)) {
+            throw new PDOException('El archivo indicado por DB_SSL_CA no existe o no es legible por el servicio.');
+        }
         $pdoOptions[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
         $pdoOptions[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
     }
