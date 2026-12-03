@@ -17,7 +17,7 @@ RUN apt-get update \
 
 # Habilitar mod_rewrite para URLs amigables
 RUN a2enmod rewrite headers
-RUN usermod -a -G 1000 www-data
+RUN groupadd --gid 1000 render-secrets && usermod -a -G render-secrets www-data
 
 # ============================================
 # CONFIGURAR APACHE
