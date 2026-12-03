@@ -11,6 +11,29 @@ class Order {
         $this->pdo = $pdo;
     }
 
+    private function decodeProducts($products) {
+        if (is_array($products)) return $products;
+        if (!is_string($products)) return [];
+        $decoded = json_decode($products, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function getProductsForEntrepreneur($products, $entrepreneurId) {
+        return array_values(array_filter(
+            $this->decodeProducts($products),
+            static fn($product) => is_array($product)
+                && (int) ($product['entrepreneur_id'] ?? 0) === (int) $entrepreneurId
+        ));
+    }
+
+    private function moneyToCents($amount) {
+        return (int) round((float) $amount * 100);
+    }
+
+    private function centsToMoney($amount) {
+        return number_format($amount / 100, 2, '.', '');
+    }
+
     private function enrichProducts($products) {
         $productIds = array_values(array_unique(array_filter(array_map(
             static fn($product) => (int) ($product['product_id'] ?? 0),
@@ -56,18 +79,15 @@ class Order {
             SELECT o.*, u.name as client_name, u.email as client_email 
             FROM {$this->table} o
             JOIN users u ON o.user_id = u.id
-                WHERE EXISTS (
-                    SELECT 1
-                    FROM JSON_TABLE(o.products, '$[*]' COLUMNS (entrepreneur_id INT PATH '$.entrepreneur_id')) items
-                    WHERE items.entrepreneur_id = ?
-                )
             ORDER BY o.created_at DESC
         ");
-        $stmt->execute([$entrepreneurId]);
-        $orders = $stmt->fetchAll();
-        foreach ($orders as &$order) {
-            $order['products'] = $this->enrichProducts(json_decode($order['products'], true) ?: []);
-            $order = $this->scopeOrderToEntrepreneur($order, $entrepreneurId);
+        $stmt->execute();
+        $orders = [];
+        foreach ($stmt->fetchAll() as $order) {
+            $products = $this->getProductsForEntrepreneur($order['products'], $entrepreneurId);
+            if (!$products) continue;
+            $order['products'] = $this->enrichProducts($products);
+            $orders[] = $this->scopeOrderToEntrepreneur($order, $entrepreneurId);
         }
         return $orders;
     }
@@ -105,10 +125,7 @@ class Order {
     }
 
     public function scopeOrderToEntrepreneur($order, $entrepreneurId) {
-        $order['products'] = array_values(array_filter(
-            $order['products'],
-            static fn($product) => (int) ($product['entrepreneur_id'] ?? 0) === (int) $entrepreneurId
-        ));
+        $order['products'] = $this->getProductsForEntrepreneur($order['products'], $entrepreneurId);
         $order['employer_total'] = array_reduce(
             $order['products'],
             static fn($total, $product) => $total + ((float) ($product['price'] ?? 0) * (int) ($product['quantity'] ?? 0)),
@@ -118,16 +135,11 @@ class Order {
     }
 
     public function hasEntrepreneurProducts($orderId, $entrepreneurId) {
-        $stmt = $this->pdo->prepare("
-            SELECT o.id FROM {$this->table} o
-            WHERE o.id = ? AND EXISTS (
-                SELECT 1
-                FROM JSON_TABLE(o.products, '$[*]' COLUMNS (entrepreneur_id INT PATH '$.entrepreneur_id')) items
-                WHERE items.entrepreneur_id = ?
-            )
-        ");
-        $stmt->execute([$orderId, $entrepreneurId]);
-        return $stmt->fetch() !== false;
+        $stmt = $this->pdo->prepare("SELECT products FROM {$this->table} WHERE id = ?");
+        $stmt->execute([$orderId]);
+        $products = $stmt->fetchColumn();
+        return $products !== false
+            && count($this->getProductsForEntrepreneur($products, $entrepreneurId)) > 0;
     }
 
     public function create($data) {
@@ -181,68 +193,120 @@ class Order {
 
     public function getSalesByMonth($year = null, $entrepreneurId = null) {
         $year = $year ?? date('Y');
-        $sql = "
-            SELECT 
-                MONTH(o.created_at) as month,
-                COUNT(*) as total_orders,
-                SUM(o.total) as total_sales
-            FROM {$this->table} o
-            WHERE YEAR(o.created_at) = ? AND o.status IN ('paid', 'shipped', 'delivered')";
-        if ($entrepreneurId !== null) {
-            $sql .= " AND EXISTS (
-                SELECT 1
-                FROM JSON_TABLE(o.products, '$[*]' COLUMNS (entrepreneur_id INT PATH '$.entrepreneur_id')) items
-                WHERE items.entrepreneur_id = ?
-            )";
+        if ($entrepreneurId === null) {
+            $stmt = $this->pdo->prepare("
+                SELECT
+                    MONTH(o.created_at) as month,
+                    COUNT(*) as total_orders,
+                    SUM(o.total) as total_sales
+                FROM {$this->table} o
+                WHERE YEAR(o.created_at) = ? AND o.status IN ('paid', 'shipped', 'delivered')
+                GROUP BY MONTH(o.created_at)
+                ORDER BY month
+            ");
+            $stmt->execute([$year]);
+            return $stmt->fetchAll();
         }
-        $sql .= "
-            GROUP BY MONTH(o.created_at)
-            ORDER BY month
-        ";
-        $stmt = $this->pdo->prepare($sql);
-        $params = [$year];
-        if ($entrepreneurId !== null) $params[] = $entrepreneurId;
-        $stmt->execute($params);
-        return $stmt->fetchAll();
+
+        $stmt = $this->pdo->prepare("
+            SELECT MONTH(o.created_at) AS month, o.total, o.products
+            FROM {$this->table} o
+            WHERE YEAR(o.created_at) = ? AND o.status IN ('paid', 'shipped', 'delivered')
+        ");
+        $stmt->execute([$year]);
+        $monthlySales = [];
+        foreach ($stmt->fetchAll() as $order) {
+            if (!$this->getProductsForEntrepreneur($order['products'], $entrepreneurId)) continue;
+            $month = (int) $order['month'];
+            if (!isset($monthlySales[$month])) {
+                $monthlySales[$month] = [
+                    'month' => $month,
+                    'total_orders' => 0,
+                    'total_sales_cents' => 0
+                ];
+            }
+            $monthlySales[$month]['total_orders']++;
+            $monthlySales[$month]['total_sales_cents'] += $this->moneyToCents($order['total']);
+        }
+
+        ksort($monthlySales);
+        foreach ($monthlySales as &$month) {
+            $month['total_sales'] = $this->centsToMoney($month['total_sales_cents']);
+            unset($month['total_sales_cents']);
+        }
+        return array_values($monthlySales);
     }
 
     public function getSalesByEntrepreneur($year = null) {
         $year = $year ?? date('Y');
         $stmt = $this->pdo->prepare("
-            SELECT 
-                u.id as entrepreneur_id,
-                u.name as entrepreneur_name,
-                COUNT(DISTINCT o.id) as total_orders,
-                SUM(o.total) as total_sales
+            SELECT o.id, o.total, o.products
             FROM {$this->table} o
-            JOIN JSON_TABLE(o.products, '$[*]' COLUMNS (entrepreneur_id INT PATH '$.entrepreneur_id')) items
-            JOIN users u ON items.entrepreneur_id = u.id
             WHERE o.status IN ('paid', 'shipped', 'delivered') AND YEAR(o.created_at) = ?
-            GROUP BY u.id
-            ORDER BY total_sales DESC
         ");
         $stmt->execute([$year]);
-        return $stmt->fetchAll();
+        $orders = $stmt->fetchAll();
+
+        $usersStmt = $this->pdo->query("SELECT id, name FROM users");
+        $users = [];
+        foreach ($usersStmt->fetchAll() as $user) $users[(int) $user['id']] = $user['name'];
+
+        $sales = [];
+        foreach ($orders as $order) {
+            foreach ($this->decodeProducts($order['products']) as $product) {
+                if (!is_array($product)) continue;
+                $entrepreneurId = (int) ($product['entrepreneur_id'] ?? 0);
+                if (!$entrepreneurId || !isset($users[$entrepreneurId])) continue;
+                if (!isset($sales[$entrepreneurId])) {
+                    $sales[$entrepreneurId] = [
+                        'entrepreneur_id' => $entrepreneurId,
+                        'entrepreneur_name' => $users[$entrepreneurId],
+                        'order_ids' => [],
+                        'total_sales_cents' => 0
+                    ];
+                }
+                $sales[$entrepreneurId]['order_ids'][$order['id']] = true;
+                $sales[$entrepreneurId]['total_sales_cents'] += $this->moneyToCents($order['total']);
+            }
+        }
+
+        foreach ($sales as &$seller) {
+            $seller['total_orders'] = count($seller['order_ids']);
+            $seller['total_sales'] = $this->centsToMoney($seller['total_sales_cents']);
+            unset($seller['order_ids'], $seller['total_sales_cents']);
+        }
+        usort($sales, static fn($a, $b) => (float) $b['total_sales'] <=> (float) $a['total_sales']);
+        return $sales;
     }
 
     public function getTotalSales($year = null, $entrepreneurId = null) {
         $year = $year ?? date('Y');
         if ($entrepreneurId !== null) {
             $stmt = $this->pdo->prepare("
-                SELECT
-                    COALESCE(SUM(CASE WHEN o.status IN ('paid', 'shipped', 'delivered') THEN items.price * items.quantity ELSE 0 END), 0) AS total_sales,
-                    COUNT(DISTINCT o.id) AS total_orders,
-                    COUNT(DISTINCT CASE WHEN o.status IN ('paid', 'shipped', 'delivered') THEN o.id END) AS paid_orders
-                FROM {$this->table} o
-                JOIN JSON_TABLE(o.products, '$[*]' COLUMNS (
-                    entrepreneur_id INT PATH '$.entrepreneur_id',
-                    price DECIMAL(10,2) PATH '$.price',
-                    quantity INT PATH '$.quantity'
-                )) items ON items.entrepreneur_id = ?
-                WHERE YEAR(o.created_at) = ?
+                SELECT id, status, products
+                FROM {$this->table}
+                WHERE YEAR(created_at) = ?
             ");
-            $stmt->execute([$entrepreneurId, $year]);
-            return $stmt->fetch();
+            $stmt->execute([$year]);
+            $totalOrders = 0;
+            $paidOrders = 0;
+            $totalSalesCents = 0;
+            foreach ($stmt->fetchAll() as $order) {
+                $products = $this->getProductsForEntrepreneur($order['products'], $entrepreneurId);
+                if (!$products) continue;
+                $totalOrders++;
+                if (!in_array($order['status'], ['paid', 'shipped', 'delivered'], true)) continue;
+                $paidOrders++;
+                foreach ($products as $product) {
+                    $itemCents = $this->moneyToCents($product['price'] ?? 0);
+                    $totalSalesCents += $itemCents * (int) ($product['quantity'] ?? 0);
+                }
+            }
+            return [
+                'total_sales' => $this->centsToMoney($totalSalesCents),
+                'total_orders' => $totalOrders,
+                'paid_orders' => $paidOrders
+            ];
         }
         $sql = "
             SELECT
@@ -257,27 +321,34 @@ class Order {
     }
 
     public function getSalesByEmployer($year, $entrepreneurId) {
-        $stmt = $this->pdo->prepare("\n            SELECT\n                ? AS entrepreneur_id,\n                u.name AS entrepreneur_name,\n                COUNT(DISTINCT o.id) AS total_orders,\n                COALESCE(SUM(CASE WHEN o.status IN ('paid', 'shipped', 'delivered')\n                    THEN items.price * items.quantity ELSE 0 END), 0) AS total_sales\n            FROM orders o\n            JOIN users u ON u.id = ?\n            JOIN JSON_TABLE(o.products, '$[*]' COLUMNS (\n                entrepreneur_id INT PATH '$.entrepreneur_id',\n                price DECIMAL(10,2) PATH '$.price',\n                quantity INT PATH '$.quantity'\n            )) items ON items.entrepreneur_id = ?\n            WHERE YEAR(o.created_at) = ?\n        ");
-        $stmt->execute([$entrepreneurId, $entrepreneurId, $entrepreneurId, $year]);
-        return $stmt->fetchAll();
+        $stmt = $this->pdo->prepare("SELECT name FROM users WHERE id = ?");
+        $stmt->execute([$entrepreneurId]);
+        $entrepreneurName = $stmt->fetchColumn();
+        if ($entrepreneurName === false) return [];
+
+        $totals = $this->getTotalSales($year, $entrepreneurId);
+        return [[
+            'entrepreneur_id' => $entrepreneurId,
+            'entrepreneur_name' => $entrepreneurName,
+            'total_orders' => $totals['total_orders'],
+            'total_sales' => $totals['total_sales']
+        ]];
     }
 
     public function getStatusSummary($entrepreneurId = null) {
-        $sql = "SELECT o.status, COUNT(*) AS total FROM {$this->table} o";
-        $params = [];
-        if ($entrepreneurId !== null) {
-            $sql .= " WHERE EXISTS (
-                SELECT 1
-                FROM JSON_TABLE(o.products, '$[*]' COLUMNS (entrepreneur_id INT PATH '$.entrepreneur_id')) items
-                WHERE items.entrepreneur_id = ?
-            )";
-            $params[] = $entrepreneurId;
+        if ($entrepreneurId === null) {
+            $stmt = $this->pdo->query("SELECT status, COUNT(*) AS total FROM {$this->table} GROUP BY status");
+            $summary = [];
+            foreach ($stmt->fetchAll() as $row) $summary[$row['status']] = (int) $row['total'];
+            return $summary;
         }
-        $sql .= ' GROUP BY o.status';
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
+
+        $stmt = $this->pdo->query("SELECT status, products FROM {$this->table}");
         $summary = [];
-        foreach ($stmt->fetchAll() as $row) $summary[$row['status']] = (int) $row['total'];
+        foreach ($stmt->fetchAll() as $order) {
+            if (!$this->getProductsForEntrepreneur($order['products'], $entrepreneurId)) continue;
+            $summary[$order['status']] = ($summary[$order['status']] ?? 0) + 1;
+        }
         return $summary;
     }
 }

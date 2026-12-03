@@ -1,6 +1,25 @@
  # Tienda Online de Ropa
 
-Aplicacion de comercio electronico con frontend React/Vite, API REST en PHP y MySQL.
+Aplicacion de comercio electronico para artesanos y emprendedores, con frontend React/Vite, API REST en PHP y base de datos MySQL.
+
+## Tecnologias
+
+- **Frontend:** React 18, Vite, React Router, Bootstrap 5, Axios, Chart.js y jsPDF.
+- **Backend:** PHP 8.3 con Apache; API REST y dependencias gestionadas con Composer (PHPMailer y Cloudinary).
+- **Base de datos:** MySQL 8.
+- **Servicios complementarios:** Google Identity para el inicio de sesion y Cloudinary para almacenar imagenes.
+- **Desarrollo local:** Docker Compose.
+
+## Despliegue
+
+La arquitectura prevista para produccion separa la aplicacion en estos servicios:
+
+- **Frontend en Vercel:** sitio estatico generado con Vite. La configuracion de `vercel.json` dirige las rutas de la aplicacion a `index.html`.
+- **API en Render:** servicio Docker basado en PHP 8.3 y Apache, construido con `backend/Dockerfile`.
+- **Base de datos:** MySQL 8 en Aiven o TiDB Cloud Starter en modo compatible con MySQL. Para TiDB, configura en Render `DB_HOST`, `DB_PORT` (4000), `DB_NAME`, `DB_USER`, `DB_PASS` y `DB_SSL_CA` (ruta al certificado CA; TLS es obligatorio).
+- **Imagenes en Cloudinary:** configura `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` en el entorno del backend.
+
+En Vercel, define `VITE_API_URL` con la URL publica de la API desplegada en Render. Configura tambien las credenciales de Google Identity en los entornos correspondientes. No guardes credenciales ni secretos en el repositorio.
 
 ## Requisitos
 

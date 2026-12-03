@@ -152,33 +152,46 @@ class Product {
 
     public function getBestSellers($limit = 10, $entrepreneurId = null) {
         $limit = max(1, min(50, (int) $limit));
-        $sql = "
-            SELECT 
-                p.id, p.name, p.price, p.images,
-                SUM(items.quantity) as total_sold
-            FROM {$this->table} p
-            JOIN orders o ON 1 = 1
-            JOIN JSON_TABLE(o.products, '$[*]' COLUMNS (
-                product_id INT PATH '$.product_id',
-                quantity INT PATH '$.quantity'
-            )) items ON items.product_id = p.id
-            WHERE o.status IN ('paid', 'shipped', 'delivered')
-            GROUP BY p.id
-            ORDER BY total_sold DESC
-            LIMIT {$limit}
-        ";
+        $productsSql = "SELECT id, name, price, images FROM {$this->table}";
+        $productsParams = [];
         if ($entrepreneurId !== null) {
-            $sql = str_replace("WHERE o.status IN ('paid', 'shipped', 'delivered')", "WHERE o.status IN ('paid', 'shipped', 'delivered') AND p.entrepreneur_id = ?", $sql);
-            $stmt = $this->pdo->prepare($sql);
-            $stmt->execute([$entrepreneurId]);
-        } else {
-            $stmt->execute([]);
+            $productsSql .= " WHERE entrepreneur_id = ?";
+            $productsParams[] = $entrepreneurId;
         }
-        $products = $stmt->fetchAll();
-        foreach ($products as &$product) {
+        $productsStmt = $this->pdo->prepare($productsSql);
+        $productsStmt->execute($productsParams);
+        $productsById = [];
+        foreach ($productsStmt->fetchAll() as $product) {
             $product['images'] = json_decode($product['images'], true) ?: [];
+            $productsById[(int) $product['id']] = $product;
         }
-        return $products;
+
+        $ordersStmt = $this->pdo->query("
+            SELECT products
+            FROM orders
+            WHERE status IN ('paid', 'shipped', 'delivered')
+        ");
+        $soldQuantities = [];
+        foreach ($ordersStmt->fetchAll() as $order) {
+            $items = json_decode($order['products'], true);
+            if (!is_array($items)) continue;
+            foreach ($items as $item) {
+                if (!is_array($item)) continue;
+                $productId = (int) ($item['product_id'] ?? 0);
+                if (!isset($productsById[$productId])) continue;
+                $soldQuantities[$productId] = ($soldQuantities[$productId] ?? 0)
+                    + (int) ($item['quantity'] ?? 0);
+            }
+        }
+
+        $bestSellers = [];
+        foreach ($soldQuantities as $productId => $quantity) {
+            $product = $productsById[$productId];
+            $product['total_sold'] = $quantity;
+            $bestSellers[] = $product;
+        }
+        usort($bestSellers, static fn($a, $b) => (int) $b['total_sold'] <=> (int) $a['total_sold']);
+        return array_slice($bestSellers, 0, $limit);
     }
 }
 ?>
