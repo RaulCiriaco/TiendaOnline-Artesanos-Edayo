@@ -4,8 +4,13 @@
  * Generación, validación y extracción de tokens
  */
 
-// Clave secreta para JWT (en producción usar variable de entorno)
-define('JWT_SECRET', getenv('JWT_SECRET') ?: 'tu_clave_secreta_super_segura_cambia_esto_en_produccion_123');
+function getJWTSecret() {
+    $secret = getenv('JWT_SECRET');
+    if (!is_string($secret) || strlen($secret) < 32) {
+        throw new RuntimeException('JWT_SECRET debe configurarse con al menos 32 caracteres.');
+    }
+    return $secret;
+}
 
 /**
  * Genera un token JWT con los datos del usuario
@@ -14,6 +19,7 @@ define('JWT_SECRET', getenv('JWT_SECRET') ?: 'tu_clave_secreta_super_segura_camb
  * @return string Token JWT
  */
 function generateJWT($userData) {
+    $secret = getJWTSecret();
     $header = json_encode(['typ' => 'JWT', 'alg' => 'HS256']);
     
     $payload = json_encode([
@@ -28,7 +34,7 @@ function generateJWT($userData) {
     $base64UrlHeader = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($header));
     $base64UrlPayload = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($payload));
     
-    $signature = hash_hmac('sha256', $base64UrlHeader . '.' . $base64UrlPayload, JWT_SECRET, true);
+    $signature = hash_hmac('sha256', $base64UrlHeader . '.' . $base64UrlPayload, $secret, true);
     $base64UrlSignature = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
     
     return $base64UrlHeader . '.' . $base64UrlPayload . '.' . $base64UrlSignature;
@@ -41,6 +47,7 @@ function generateJWT($userData) {
  * @return array|false Datos del usuario o false si es inválido
  */
 function validateJWT($token) {
+    $secret = getJWTSecret();
     $parts = explode('.', $token);
     if (count($parts) !== 3) {
         return false;
@@ -49,10 +56,10 @@ function validateJWT($token) {
     list($header, $payload, $signature) = $parts;
     
     // Verificar firma
-    $validSignature = hash_hmac('sha256', $header . '.' . $payload, JWT_SECRET, true);
+    $validSignature = hash_hmac('sha256', $header . '.' . $payload, $secret, true);
     $validSignatureBase64 = str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($validSignature));
     
-    if ($signature !== $validSignatureBase64) {
+    if (!hash_equals($validSignatureBase64, $signature)) {
         return false;
     }
     

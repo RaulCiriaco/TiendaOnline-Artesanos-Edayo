@@ -126,11 +126,12 @@ class Order {
 
     public function scopeOrderToEntrepreneur($order, $entrepreneurId) {
         $order['products'] = $this->getProductsForEntrepreneur($order['products'], $entrepreneurId);
-        $order['employer_total'] = array_reduce(
+        $totalCents = array_reduce(
             $order['products'],
-            static fn($total, $product) => $total + ((float) ($product['price'] ?? 0) * (int) ($product['quantity'] ?? 0)),
+            fn($total, $product) => $total + ($this->moneyToCents($product['price'] ?? 0) * (int) ($product['quantity'] ?? 0)),
             0
         );
+        $order['employer_total'] = $this->centsToMoney($totalCents);
         return $order;
     }
 
@@ -156,16 +157,24 @@ class Order {
         ]);
     }
 
-    public function updateStatus($id, $status) {
-        $stmt = $this->pdo->prepare("UPDATE {$this->table} SET status = ? WHERE id = ?");
-        return $stmt->execute([$status, $id]);
+    public function updateStatus($id, $status, $currentStatus) {
+        $stmt = $this->pdo->prepare("UPDATE {$this->table} SET status = ? WHERE id = ? AND status = ?");
+        $stmt->execute([$status, $id, $currentStatus]);
+        return $stmt->rowCount() === 1;
     }
 
-    public function commitStockAndUpdateStatus($order, $status) {
+    public function commitStockAndUpdateStatus($orderId) {
         $this->pdo->beginTransaction();
         try {
+            $orderStmt = $this->pdo->prepare("SELECT status, stock_committed, products FROM {$this->table} WHERE id = ? FOR UPDATE");
+            $orderStmt->execute([$orderId]);
+            $order = $orderStmt->fetch();
+            if (!$order || $order['status'] !== 'pending') {
+                throw new InvalidArgumentException('El pedido ya no está pendiente de pago.');
+            }
+
             if (!(int) $order['stock_committed']) {
-                foreach ($order['products'] as $item) {
+                foreach ($this->decodeProducts($order['products']) as $item) {
                     $stmt = $this->pdo->prepare('SELECT stock FROM products WHERE id = ? FOR UPDATE');
                     $stmt->execute([$item['product_id']]);
                     $stock = $stmt->fetchColumn();
@@ -176,8 +185,41 @@ class Order {
                     $update->execute([(int) $item['quantity'], $item['product_id']]);
                 }
             }
-            $stmt = $this->pdo->prepare("UPDATE {$this->table} SET status = ?, stock_committed = 1 WHERE id = ?");
-            $stmt->execute([$status, $order['id']]);
+            $stmt = $this->pdo->prepare("UPDATE {$this->table} SET status = 'paid', stock_committed = 1 WHERE id = ? AND status = 'pending'");
+            $stmt->execute([$orderId]);
+            if ($stmt->rowCount() !== 1) {
+                throw new RuntimeException('No se pudo actualizar el estado del pedido.');
+            }
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            throw $error;
+        }
+    }
+
+    public function cancelPaidOrder($orderId) {
+        $this->pdo->beginTransaction();
+        try {
+            $orderStmt = $this->pdo->prepare("SELECT status, stock_committed, products FROM {$this->table} WHERE id = ? FOR UPDATE");
+            $orderStmt->execute([$orderId]);
+            $order = $orderStmt->fetch();
+            if (!$order || $order['status'] !== 'paid') {
+                throw new InvalidArgumentException('El pedido ya no está pagado.');
+            }
+
+            if ((int) $order['stock_committed']) {
+                foreach ($this->decodeProducts($order['products']) as $item) {
+                    $stmt = $this->pdo->prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+                    $stmt->execute([(int) $item['quantity'], (int) $item['product_id']]);
+                }
+            }
+
+            $stmt = $this->pdo->prepare("UPDATE {$this->table} SET status = 'cancelled', stock_committed = 0 WHERE id = ? AND status = 'paid'");
+            $stmt->execute([$orderId]);
+            if ($stmt->rowCount() !== 1) {
+                throw new RuntimeException('No se pudo cancelar el pedido.');
+            }
             $this->pdo->commit();
             return true;
         } catch (Throwable $error) {
@@ -209,14 +251,15 @@ class Order {
         }
 
         $stmt = $this->pdo->prepare("
-            SELECT MONTH(o.created_at) AS month, o.total, o.products
+            SELECT MONTH(o.created_at) AS month, o.products
             FROM {$this->table} o
             WHERE YEAR(o.created_at) = ? AND o.status IN ('paid', 'shipped', 'delivered')
         ");
         $stmt->execute([$year]);
         $monthlySales = [];
         foreach ($stmt->fetchAll() as $order) {
-            if (!$this->getProductsForEntrepreneur($order['products'], $entrepreneurId)) continue;
+            $products = $this->getProductsForEntrepreneur($order['products'], $entrepreneurId);
+            if (!$products) continue;
             $month = (int) $order['month'];
             if (!isset($monthlySales[$month])) {
                 $monthlySales[$month] = [
@@ -226,7 +269,10 @@ class Order {
                 ];
             }
             $monthlySales[$month]['total_orders']++;
-            $monthlySales[$month]['total_sales_cents'] += $this->moneyToCents($order['total']);
+            foreach ($products as $product) {
+                $itemCents = $this->moneyToCents($product['price'] ?? 0);
+                $monthlySales[$month]['total_sales_cents'] += $itemCents * (int) ($product['quantity'] ?? 0);
+            }
         }
 
         ksort($monthlySales);
@@ -240,7 +286,7 @@ class Order {
     public function getSalesByEntrepreneur($year = null) {
         $year = $year ?? date('Y');
         $stmt = $this->pdo->prepare("
-            SELECT o.id, o.total, o.products
+            SELECT o.id, o.products
             FROM {$this->table} o
             WHERE o.status IN ('paid', 'shipped', 'delivered') AND YEAR(o.created_at) = ?
         ");
@@ -266,7 +312,8 @@ class Order {
                     ];
                 }
                 $sales[$entrepreneurId]['order_ids'][$order['id']] = true;
-                $sales[$entrepreneurId]['total_sales_cents'] += $this->moneyToCents($order['total']);
+                $itemCents = $this->moneyToCents($product['price'] ?? 0);
+                $sales[$entrepreneurId]['total_sales_cents'] += $itemCents * (int) ($product['quantity'] ?? 0);
             }
         }
 

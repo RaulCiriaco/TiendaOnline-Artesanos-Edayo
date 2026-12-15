@@ -25,7 +25,7 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('user', JSON.stringify(user));
             setUser(user);
             Swal.fire('¡Bienvenido!', `Hola ${user.name}`, 'success');
-            return { success: true };
+            return { success: true, user };
         } catch (error) {
             Swal.fire('Error', error.response?.data?.error || 'Credenciales incorrectas', 'error');
             return { success: false };
@@ -39,18 +39,30 @@ export const AuthProvider = ({ children }) => {
             localStorage.setItem('token', token);
             localStorage.setItem('user', JSON.stringify(user));
             setUser(user);
-            return { success: true };
+            return { success: true, user };
         } catch (error) {
             Swal.fire('Error', error.response?.data?.error || 'No se pudo iniciar sesión con Google', 'error');
             return { success: false };
         }
     };
 
-    const register = async (name, email, password, role = 'cliente') => {
+    const register = async (name, email, password, artisanRegistration = {}) => {
         try {
-            await api.post('/auth/register', { name, email, password, role });
-            Swal.fire('Registro exitoso', 'Ahora puedes iniciar sesión', 'success');
-            return { success: true };
+            const response = await api.post('/auth/register', {
+                name,
+                email,
+                password,
+                is_artisan: artisanRegistration.isArtisan === true,
+                curp: artisanRegistration.curp || '',
+                curp_consent: artisanRegistration.curpConsent === true
+            });
+            const isClientFallback = artisanRegistration.isArtisan === true && response.data.role === 'cliente';
+            Swal.fire(
+                isClientFallback ? 'Cuenta de cliente creada' : 'Registro exitoso',
+                isClientFallback ? response.data.message : 'Ahora puedes iniciar sesión',
+                'success'
+            );
+            return { success: true, role: response.data.role };
         } catch (error) {
             Swal.fire('Error', error.response?.data?.error || 'Error en el registro', 'error');
             return { success: false };

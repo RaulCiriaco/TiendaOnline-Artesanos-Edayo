@@ -7,7 +7,7 @@ const Loader = () => {
                 <span className="visually-hidden">Cargando...</span>
             </div>
             <p className="mt-3 text-muted" style={{ fontWeight: 600, fontSize: '0.92rem' }}>
-                <i className="bi bi-stars me-1 text-warning"></i> Preparando creaciones del taller...
+                Cargando...
             </p>
         </div>
     );

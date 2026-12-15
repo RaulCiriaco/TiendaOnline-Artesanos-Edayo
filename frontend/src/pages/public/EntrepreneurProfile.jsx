@@ -41,7 +41,7 @@ const EntrepreneurProfile = () => {
                         </p>
                         {profile.maps_url && <a className="btn btn-sm btn-light mb-3" href={profile.maps_url} target="_blank" rel="noreferrer"><i className="bi bi-map me-1"></i> Ver ubicación en Google Maps</a>}
                         <p className="mb-3 lead fs-6 text-light opacity-90" style={{ maxWidth: '650px' }}>
-                            "{profile.bio || 'Artesano comprometido con la preservación de técnicas tradicionales y la confección con identidad propia en el taller de EDAYO.'}"
+                            "{profile.bio || 'Descripción del taller.'}"
                         </p>
                         <div>
                             <span className="badge bg-white bg-opacity-10 text-white border border-white border-opacity-25 px-3 py-2" style={{ borderRadius: 'var(--radius-pill)' }}>
@@ -64,8 +64,7 @@ const EntrepreneurProfile = () => {
                     <div className="col-12">
                         <div className="card text-center p-5 shadow-sm">
                             <i className="bi bi-box2 display-4 text-muted mb-3 d-block"></i>
-                            <h4>Este taller aún no cuenta con productos activos</h4>
-                            <p className="text-muted">Pronto habrá nuevas piezas artesanales disponibles.</p>
+                            <h4>No hay piezas disponibles</h4>
                         </div>
                     </div>
                 ) : (

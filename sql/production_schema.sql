@@ -7,7 +7,7 @@ CREATE TABLE users (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NULL,
-    role ENUM('admin', 'empleador', 'cliente') NOT NULL DEFAULT 'cliente',
+    role ENUM('admin', 'registro_artesanos', 'empleador', 'cliente') NOT NULL DEFAULT 'cliente',
     google_sub VARCHAR(255) NULL UNIQUE,
     maps_url VARCHAR(500) NULL,
     bio TEXT NULL,
@@ -15,6 +15,21 @@ CREATE TABLE users (
     profile_image VARCHAR(500) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_users_role (role)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE artisan_registry (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    curp_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+    created_by INT UNSIGNED NULL,
+    claimed_user_id INT UNSIGNED NULL UNIQUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    claimed_at TIMESTAMP NULL DEFAULT NULL,
+    CONSTRAINT fk_artisan_registry_creator
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_artisan_registry_user
+        FOREIGN KEY (claimed_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_artisan_registry_claimed (claimed_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE categories (

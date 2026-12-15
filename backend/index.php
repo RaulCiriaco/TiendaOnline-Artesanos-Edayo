@@ -112,12 +112,16 @@ switch ($resource) {
     case 'profile':
         require_once 'routes/profile.php';
         break;
+
+    case 'artisans':
+        require_once 'routes/artisans.php';
+        break;
         
     case '':
     case 'index.php':
         // Ruta raíz - mostrar información de la API
         sendResponse([
-            'name' => 'Tienda Emprendedores API',
+            'name' => 'Tsiñiñi API',
             'version' => '1.0.0',
             'status' => 'running',
             'endpoints' => [
@@ -125,6 +129,7 @@ switch ($resource) {
                 'products' => '/products, /products/{id}',
                 'orders' => '/orders, /orders/{id}, /orders/create',
                 'users' => '/users (admin only)',
+                'artisans' => '/artisans (admin or artisan registry role)',
                 'categories' => '/categories'
             ]
         ]);

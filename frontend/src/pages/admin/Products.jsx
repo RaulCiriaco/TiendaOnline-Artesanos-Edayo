@@ -100,7 +100,7 @@ const Products = () => {
                         <i className="bi bi-box-seam"></i> Inventario de Taller
                     </span>
                     <h1>Catálogo de Piezas Artesanales</h1>
-                    <p>Administra las creaciones de tu taller, actualiza existencias, precios y fotografías para los compradores.</p>
+                    <p>Administra tus productos.</p>
                 </div>
                 <button
                     className="btn btn-primary"
@@ -126,7 +126,7 @@ const Products = () => {
                             {editing ? 'Editar Pieza Artesanal' : 'Registrar Nueva Pieza Artesanal'}
                         </h4>
                         <p className="text-muted small mb-4">
-                            Proporciona información detallada sobre tu creación para que los compradores conozcan su valor y técnica.
+                            Completa los datos del producto.
                         </p>
 
                         <form onSubmit={handleSubmit}>
@@ -175,7 +175,7 @@ const Products = () => {
                                         value={formData.category_id}
                                         onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
                                     >
-                                        <option value="">Selecciona una categoría...</option>
+                                        <option value="">Elige una categoría</option>
                                         {categories.map((category) => (
                                             <option key={category.id} value={category.id}>{category.name}</option>
                                         ))}
@@ -190,14 +190,14 @@ const Products = () => {
                                         multiple
                                         onChange={(e) => setFormData({ ...formData, images: Array.from(e.target.files) })}
                                     />
-                                    <small className="text-muted">Formatos: JPG, PNG, WEBP. Puedes seleccionar varias.</small>
+                                    <small className="text-muted">JPG, PNG o WEBP. Puedes elegir varias.</small>
                                 </div>
                                 <div className="col-12">
                                     <label className="form-label">Descripción o historia de confección</label>
                                     <textarea
                                         className="form-control"
                                         rows="3"
-                                        placeholder="Describe materiales, técnicas (bordado, tejido, tallado), tiempo de elaboración..."
+                                        placeholder="Describe tu pieza."
                                         value={formData.description}
                                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                     />
@@ -225,11 +225,10 @@ const Products = () => {
                     <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--artisan-terracotta-light)', color: 'var(--artisan-terracotta)', display: 'grid', placeItems: 'center', fontSize: '1.8rem', margin: '0 auto 1rem' }}>
                         <i className="bi bi-palette"></i>
                     </div>
-                    <h4>No tienes piezas registradas aún</h4>
-                    <p className="text-muted mb-3">Comienza a publicar tus creaciones para que los compradores puedan verlas en el catálogo.</p>
+                    <h4>Aún no tienes productos</h4>
                     <div>
                         <button className="btn btn-primary" onClick={() => setShowForm(true)}>
-                            <i className="bi bi-plus-lg"></i> Publicar primera pieza
+                            <i className="bi bi-plus-lg"></i> Agregar producto
                         </button>
                     </div>
                 </div>

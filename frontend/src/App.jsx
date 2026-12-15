@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 // Componentes comunes
@@ -20,14 +20,15 @@ import EntrepreneurProfile from './pages/public/EntrepreneurProfile';
 import Dashboard from './pages/admin/Dashboard';
 import Products from './pages/admin/Products';
 import Orders from './pages/admin/Orders';
-import Users from './pages/admin/Users';
 import Reports from './pages/admin/Reports';
 import Profile from './pages/admin/Profile';
+import ArtisanRegistry from './pages/admin/ArtisanRegistry';
 
 const PrivateRoute = ({ children, allowedRoles = [] }) => {
     const { user, loading } = useAuth();
+    const location = useLocation();
     if (loading) return <div className="text-center mt-5">Cargando...</div>;
-    if (!user) return <Navigate to="/login" />;
+    if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
     if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
         return <Navigate to="/" />;
     }
@@ -42,7 +43,7 @@ function AppRoutes() {
                 <Routes>
                     {/* Rutas públicas */}
                     <Route path="/" element={<Home />} />
-                    <Route path="/product/:id" element={<ProductDetail />} />
+                    <Route path="/product/:id" element={<PrivateRoute><ProductDetail /></PrivateRoute>} />
                     <Route path="/cart" element={<Cart />} />
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
@@ -64,11 +65,11 @@ function AppRoutes() {
                             <Navigate to="/admin/dashboard" replace />
                         </PrivateRoute>
                     } />
-                    <Route path="/emprendedor/dashboard" element={<PrivateRoute allowedRoles={['empleador', 'cliente', 'usuario']}><Dashboard /></PrivateRoute>} />
-                    <Route path="/emprendedor/products" element={<PrivateRoute allowedRoles={['empleador', 'cliente', 'usuario']}><Products /></PrivateRoute>} />
-                    <Route path="/emprendedor/orders" element={<PrivateRoute allowedRoles={['empleador', 'cliente', 'usuario']}><Orders /></PrivateRoute>} />
-                    <Route path="/mis-productos" element={<PrivateRoute allowedRoles={['empleador', 'cliente', 'usuario']}><Products /></PrivateRoute>} />
-                    <Route path="/mis-ventas" element={<PrivateRoute allowedRoles={['empleador', 'cliente', 'usuario']}><Dashboard /></PrivateRoute>} />
+                    <Route path="/emprendedor/dashboard" element={<PrivateRoute allowedRoles={['empleador']}><Dashboard /></PrivateRoute>} />
+                    <Route path="/emprendedor/products" element={<PrivateRoute allowedRoles={['empleador']}><Products /></PrivateRoute>} />
+                    <Route path="/emprendedor/orders" element={<PrivateRoute allowedRoles={['empleador']}><Orders /></PrivateRoute>} />
+                    <Route path="/mis-productos" element={<PrivateRoute allowedRoles={['empleador']}><Products /></PrivateRoute>} />
+                    <Route path="/mis-ventas" element={<PrivateRoute allowedRoles={['empleador']}><Dashboard /></PrivateRoute>} />
                     <Route path="/emprendedor/reports" element={<PrivateRoute allowedRoles={['empleador']}><Reports /></PrivateRoute>} />
                     <Route path="/admin/dashboard" element={
                         <PrivateRoute allowedRoles={['admin', 'empleador']}>
@@ -76,18 +77,23 @@ function AppRoutes() {
                         </PrivateRoute>
                     } />
                     <Route path="/admin/products" element={
-                        <PrivateRoute allowedRoles={['admin', 'empleador']}>
+                        <PrivateRoute allowedRoles={['empleador']}>
                             <Products />
                         </PrivateRoute>
                     } />
                     <Route path="/admin/orders" element={
-                        <PrivateRoute allowedRoles={['admin', 'empleador']}>
+                        <PrivateRoute allowedRoles={['empleador']}>
                             <Orders />
                         </PrivateRoute>
                     } />
                     <Route path="/admin/users" element={
                         <PrivateRoute allowedRoles={['admin']}>
-                            <Users />
+                            <Navigate to="/admin/dashboard" replace />
+                        </PrivateRoute>
+                    } />
+                    <Route path="/admin/artisans" element={
+                        <PrivateRoute allowedRoles={['admin', 'registro_artesanos']}>
+                            <ArtisanRegistry />
                         </PrivateRoute>
                     } />
                     <Route path="/admin/reports" element={

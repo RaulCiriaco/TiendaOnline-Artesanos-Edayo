@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getImageUrl } from '../../api/axios';
 import Loader from '../../components/common/Loader';
-import { jsPDF } from 'jspdf';
+import Swal from 'sweetalert2';
+import { downloadOrderReceipt } from '../../utils/orderReceipt';
 
 const labels = {
     pending: 'Pendiente',
@@ -16,81 +17,17 @@ const CustomerOrders = () => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    const imageToDataUrl = async (image) => {
-        if (!image) return null;
-        try {
-            const response = await fetch(getImageUrl(image));
-            const blob = await response.blob();
-            return await new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result);
-                reader.onerror = () => resolve(null);
-                reader.readAsDataURL(blob);
-            });
-        } catch {
-            return null;
-        }
-    };
-
     const downloadReceipt = async (order) => {
         if (order.status !== 'pending') return;
-        const pdf = new jsPDF();
-        const productImages = await Promise.all(order.products.map((item) => imageToDataUrl(item.images?.[0])));
-        const sellerLocations = [...new Set(order.products.map((item) => item.seller_location).filter(Boolean))];
-        let y = 20;
-        pdf.setFillColor(184, 88, 52);
-        pdf.rect(0, 0, 210, 34, 'F');
-        pdf.setTextColor(255, 255, 255);
-        pdf.setFontSize(18);
-        pdf.text('Comprobante de pedido', 20, y);
-        y += 12;
-        pdf.setTextColor(40, 35, 30);
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(11);
-        pdf.text(`Pedido: #${order.id}`, 20, y);
-        pdf.text(`Fecha: ${new Date(order.created_at).toLocaleDateString()}`, 120, y);
-        y += 10;
-        pdf.text(`Cliente: ${order.client_name || ''}`, 20, y);
-        y += 8;
-        pdf.text(`Correo: ${order.client_email || ''}`, 20, y);
-        y += 12;
-        pdf.setFillColor(255, 247, 237);
-        pdf.roundedRect(15, y - 5, 180, 18, 3, 3, 'F');
-        pdf.setTextColor(120, 53, 15);
-        pdf.setFontSize(10);
-        pdf.text('Punto de retiro en taller:', 20, y + 2);
-        pdf.setTextColor(40, 35, 30);
-        pdf.text((sellerLocations.join(' | ') || order.shipping_address || 'Consultar ubicación con el vendedor').slice(0, 100), 20, y + 9);
-        const mapUrl = order.products.find((item) => item.seller_maps_url)?.seller_maps_url;
-        if (mapUrl) {
-            pdf.setTextColor(22, 101, 52);
-            pdf.textWithLink('Abrir ubicación en Google Maps', 20, y + 16, { url: mapUrl });
+        try {
+            await downloadOrderReceipt({
+                order,
+                customer: { name: order.client_name, email: order.client_email }
+            });
+        } catch (error) {
+            console.error('No se pudo generar el comprobante:', error);
+            Swal.fire('No se pudo descargar', 'Intenta descargar el comprobante nuevamente.', 'error');
         }
-        y += 25;
-        pdf.setFillColor(248, 250, 252);
-        pdf.roundedRect(15, y - 6, 180, 18 + order.products.length * 18, 3, 3, 'F');
-        order.products.forEach((item, index) => {
-            const subtotal = Number(item.price || 0) * Number(item.quantity || 0);
-            if (productImages[index]) pdf.addImage(productImages[index], 20, y - 4, 14, 14);
-            pdf.setTextColor(40, 35, 30);
-            pdf.setFont('helvetica', 'bold');
-            pdf.text(`${item.name || `Producto ${item.product_id}`}`.slice(0, 42), 38, y + 1);
-            pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(9);
-            pdf.text(`${item.seller_name || 'Taller artesanal'} | x${item.quantity} | $${subtotal.toFixed(2)}`, 38, y + 8);
-            y += 18;
-        });
-        y += 4;
-        pdf.setFontSize(13);
-        pdf.setTextColor(184, 88, 52);
-        pdf.text(`Total: $${Number(order.total || 0).toFixed(2)}`, 20, y);
-        y += 12;
-        pdf.setFontSize(10);
-        pdf.setTextColor(70, 65, 60);
-        pdf.setFont('helvetica', 'normal');
-        pdf.text('Pago y entrega directamente en el taller del vendedor.', 20, y);
-        pdf.text('Presenta este comprobante para recoger tu pedido.', 20, y + 6);
-        pdf.save(`comprobante-pedido-${order.id}.pdf`);
     };
 
     useEffect(() => {
@@ -126,8 +63,8 @@ const CustomerOrders = () => {
                     <span className="eyebrow">
                         <i className="bi bi-clock-history"></i> Tus adquisiciones
                     </span>
-                    <h1>Mis Pedidos de Taller</h1>
-                    <p>Consulta el estado de tus compras y descarga tus comprobantes para retirar en la tienda EDAYO.</p>
+                    <h1>Mis pedidos</h1>
+                    <p>Consulta el estado de tus compras.</p>
                 </div>
                 <Link to="/" className="btn btn-outline-primary btn-sm">
                     <i className="bi bi-shop"></i> Explorar más piezas
@@ -139,11 +76,10 @@ const CustomerOrders = () => {
                     <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--artisan-sage-light)', color: 'var(--artisan-sage)', display: 'grid', placeItems: 'center', fontSize: '1.8rem', margin: '0 auto 1rem' }}>
                         <i className="bi bi-bag-x"></i>
                     </div>
-                    <h4>Aún no has realizado pedidos</h4>
-                    <p className="text-muted mb-4">Cuando adquieras piezas hechas por nuestros artesanos, las verás listadas aquí.</p>
+                    <h4>No tienes pedidos</h4>
                     <div>
                         <Link to="/" className="btn btn-primary">
-                            <i className="bi bi-shop"></i> Ir a la Tienda
+                            <i className="bi bi-shop"></i> Ver productos
                         </Link>
                     </div>
                 </div>
@@ -153,7 +89,7 @@ const CustomerOrders = () => {
                         const sellers = [...new Map(order.products.map((item) => [item.seller_id || item.seller_name, item])).values()];
                         return (
                             <article className="card shadow-sm border-0 overflow-hidden" key={order.id}>
-                                <div className="p-3 d-flex flex-wrap justify-content-between align-items-center gap-3" style={{ background: 'linear-gradient(110deg, #fff7ed, #f0fdf4)' }}>
+                                <div className="p-3 d-flex flex-wrap justify-content-between align-items-center gap-3" style={{ background: 'var(--artisan-surface-panel)' }}>
                                     <div>
                                         <span className="eyebrow mb-1">Pedido #{order.id}</span>
                                         <div className="small text-muted"><i className="bi bi-calendar3 me-1"></i>{new Date(order.created_at).toLocaleDateString()}</div>

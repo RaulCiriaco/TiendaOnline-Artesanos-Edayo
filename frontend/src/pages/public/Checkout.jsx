@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
 import Swal from 'sweetalert2';
-import { jsPDF } from 'jspdf';
+import { downloadOrderReceipt } from '../../utils/orderReceipt';
 
 const Checkout = () => {
     const { user } = useAuth();
@@ -47,83 +47,10 @@ const Checkout = () => {
         return cart.reduce((total, item) => total + (Number(item.price) * Number(item.quantity)), 0);
     };
 
-    const imageToDataUrl = async (image) => {
-        if (!image) return null;
-        try {
-            const response = await fetch(image);
-            const blob = await response.blob();
-            return await new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result);
-                reader.onerror = () => resolve(null);
-                reader.readAsDataURL(blob);
-            });
-        } catch {
-            return null;
-        }
-    };
-
-    const downloadReceipt = async (orderId) => {
-        const pdf = new jsPDF();
-        const productImages = await Promise.all(cart.map((item) => imageToDataUrl(item.image)));
-        let y = 20;
-        pdf.setFillColor(184, 88, 52);
-        pdf.rect(0, 0, 210, 34, 'F');
-        pdf.setTextColor(255, 255, 255);
-        pdf.setFontSize(20);
-        pdf.text('Comprobante de pedido', 20, y);
-        y += 12;
-        pdf.setTextColor(40, 35, 30);
-        pdf.setFontSize(11);
-        pdf.text(`Pedido: #${orderId}`, 20, y);
-        pdf.text(`Fecha: ${new Date().toLocaleDateString()}`, 120, y);
-        y += 10;
-        pdf.text(`Cliente: ${user?.name || ''}`, 20, y);
-        y += 8;
-        pdf.text(`Correo: ${user?.email || ''}`, 20, y);
-        y += 12;
-        pdf.setFillColor(255, 247, 237);
-        pdf.roundedRect(15, y - 5, 180, 18, 3, 3, 'F');
-        pdf.setTextColor(120, 53, 15);
-        pdf.setFontSize(10);
-        pdf.text('Punto de retiro en taller:', 20, y + 2);
-        pdf.setTextColor(40, 35, 30);
-        pdf.text((sellerLocations.join(' | ') || 'Consultar ubicación con el vendedor').slice(0, 100), 20, y + 9);
-        const mapUrl = cart.find((item) => item.entrepreneur_maps_url)?.entrepreneur_maps_url;
-        if (mapUrl) {
-            pdf.setTextColor(22, 101, 52);
-            pdf.textWithLink('Abrir ubicación en Google Maps', 20, y + 16, { url: mapUrl });
-        }
-        y += 25;
-        pdf.setTextColor(40, 35, 30);
-        pdf.setFillColor(248, 250, 252);
-        pdf.roundedRect(15, y - 6, 180, 8 + cart.length * 7, 3, 3, 'F');
-        cart.forEach((item, index) => {
-            const subtotal = Number(item.price) * item.quantity;
-            if (productImages[index]) pdf.addImage(productImages[index], 20, y - 4, 14, 14);
-            pdf.setFont('helvetica', 'bold');
-            pdf.text(item.name.slice(0, 40), 38, y + 1);
-            pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(9);
-            pdf.text(`${item.entrepreneur_name || 'Taller artesanal'} | x${item.quantity} | $${subtotal.toFixed(2)}`, 38, y + 8);
-            y += 18;
-        });
-        y += 4;
-        pdf.setFontSize(13);
-        pdf.setTextColor(184, 88, 52);
-        pdf.text(`Total: $${getTotal().toFixed(2)}`, 20, y);
-        y += 12;
-        pdf.setFontSize(10);
-        pdf.setTextColor(70, 65, 60);
-        pdf.text('Pago y entrega directamente en el taller del vendedor.', 20, y);
-        pdf.text('Presenta este comprobante para recoger tu pedido.', 20, y + 6);
-        pdf.save(`comprobante-pedido-${orderId}.pdf`);
-    };
-
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!sellerLocations.length) {
-            Swal.fire('Perfil incompleto', 'El vendedor debe registrar la ubicación de su taller antes de recibir pedidos.', 'error');
+            Swal.fire('Ubicación pendiente', 'El vendedor no ha agregado su ubicación.', 'error');
             return;
         }
 
@@ -141,9 +68,27 @@ const Checkout = () => {
             };
 
             const response = await api.post('/orders/create', orderData);
-            downloadReceipt(response.data.order_id);
+            const orderId = response.data.order_id;
             localStorage.removeItem('cart');
-            Swal.fire('¡Pedido exitoso!', `Tu pedido #${response.data.order_id} ha sido creado`, 'success');
+
+            let receiptDownloaded = true;
+            try {
+                await downloadOrderReceipt({
+                    order: response.data.order,
+                    customer: user
+                });
+            } catch (receiptError) {
+                receiptDownloaded = false;
+                console.error('No se pudo generar el comprobante:', receiptError);
+            }
+
+            await Swal.fire(
+                receiptDownloaded ? 'Pedido exitoso' : 'Pedido creado',
+                receiptDownloaded
+                    ? `Tu pedido #${orderId} está listo. Se descargó el comprobante.`
+                    : `Tu pedido #${orderId} está listo. Puedes descargar el comprobante desde Mis pedidos.`,
+                receiptDownloaded ? 'success' : 'info'
+            );
             navigate('/clientes/orders');
         } catch (error) {
             Swal.fire('Error', error.response?.data?.error || 'Error al crear el pedido', 'error');
@@ -170,7 +115,7 @@ const Checkout = () => {
                         <i className="bi bi-shield-check"></i> Proceso Seguro
                     </span>
                     <h1>Finalizar Pedido Artesanal</h1>
-                    <p>Completa tus datos de contacto para formalizar tu orden y descargar tu comprobante de compra.</p>
+                    <p>Revisa tus datos y confirma el pedido.</p>
                 </div>
                 <Link to="/cart" className="btn btn-outline-secondary btn-sm">
                     <i className="bi bi-arrow-left"></i> Volver a la bolsa
@@ -184,9 +129,7 @@ const Checkout = () => {
                             <h4 className="mb-3 d-flex align-items-center gap-2">
                                 <i className="bi bi-person-lines-fill text-primary"></i> Datos del Comprador
                             </h4>
-                            <p className="text-muted small mb-4">
-                                Estos datos se imprimirán en tu comprobante oficial para la entrega de tus piezas en tienda.
-                            </p>
+                            <p className="text-muted small mb-4">Estos datos aparecerán en tu comprobante.</p>
 
                             <form onSubmit={handleSubmit}>
                                 <div className="row g-3 mb-3">
@@ -203,9 +146,9 @@ const Checkout = () => {
                                 <div className="mb-4">
                                     <label className="form-label"><i className="bi bi-geo-alt-fill text-danger me-1"></i> Ubicación para recoger tu pedido</label>
                                     <div className="form-control bg-light" style={{ minHeight: '76px' }}>
-                                        {sellerLocations.length ? sellerLocations.join(' | ') : 'El vendedor aún no ha registrado la ubicación de su taller.'}
+                                        {sellerLocations.length ? sellerLocations.join(' | ') : 'Ubicación pendiente.'}
                                     </div>
-                                    <small className="text-muted">La compra se paga y se recoge directamente en el taller de cada vendedor.</small>
+                                    <small className="text-muted">Paga y recoge tu pedido en el taller.</small>
                                     {[...new Set(cart.map((item) => item.entrepreneur_maps_url).filter(Boolean))].map((mapsUrl) => (
                                         <a key={mapsUrl} className="btn btn-sm btn-outline-success mt-2 me-2" href={mapsUrl} target="_blank" rel="noreferrer"><i className="bi bi-map me-1"></i> Abrir ubicación en Google Maps</a>
                                     ))}
@@ -217,9 +160,9 @@ const Checkout = () => {
                                             <i className="bi bi-shop"></i>
                                         </div>
                                         <div>
-                                            <strong className="d-block text-dark">Modalidad de Pago: En Tienda / Taller EDAYO</strong>
+                                            <strong className="d-block text-dark">Pago en tienda EDAYO</strong>
                                             <p className="small text-muted mb-0">
-                                                Al confirmar este pedido se descargará automáticamente tu <strong>Comprobante PDF</strong>. Preséntalo impreso o en tu celular al recoger y pagar tus piezas en las instalaciones de EDAYO Jilotepec.
+                                                Presenta el comprobante al recoger y pagar tu pedido.
                                             </p>
                                         </div>
                                     </div>
@@ -227,7 +170,7 @@ const Checkout = () => {
 
                                 <button type="submit" className="btn btn-primary w-100 py-3 fs-6" disabled={loading}>
                                     <i className="bi bi-file-earmark-pdf-fill"></i>
-                                    {loading ? 'Generando tu pedido...' : 'Confirmar Pedido y Descargar Comprobante'}
+                                    {loading ? 'Generando pedido...' : 'Confirmar pedido'}
                                 </button>
                             </form>
                         </div>

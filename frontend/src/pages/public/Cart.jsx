@@ -57,10 +57,10 @@ const Cart = () => {
                     </div>
                     <h2 className="mb-2">Tu bolsa está vacía</h2>
                     <p className="text-muted mb-4">
-                        Aún no has agregado ninguna pieza de nuestros artesanos. Explora el catálogo y apoya el talento local.
+                        Agrega productos a tu carrito para realizar la compra.
                     </p>
                     <Link to="/" className="btn btn-primary">
-                        <i className="bi bi-shop"></i> Explorar Creaciones
+                        <i className="bi bi-shop"></i> Ver productos
                     </Link>
                 </div>
             </div>
@@ -75,7 +75,7 @@ const Cart = () => {
                         <i className="bi bi-bag-check"></i> Tu Selección
                     </span>
                     <h1>Bolsa de Compras</h1>
-                    <p>Revisa las piezas artesanales seleccionadas antes de generar tu orden de compra.</p>
+                    <p>Revisa tu compra.</p>
                 </div>
                 <Link to="/" className="btn btn-outline-secondary btn-sm">
                     <i className="bi bi-arrow-left"></i> Seguir explorando
@@ -158,7 +158,7 @@ const Cart = () => {
 
                             <div className="alert alert-light border my-3 p-2 small text-muted">
                                 <i className="bi bi-info-circle-fill text-primary me-1"></i>
-                                Podrás descargar tu comprobante de pedido y pagar físicamente en el taller artesanal.
+                                Descarga tu comprobante y paga en el taller.
                             </div>
 
                             <button className="btn btn-primary w-100 py-2 fs-6" onClick={handleCheckout}>

@@ -23,7 +23,7 @@ class UserController {
         foreach (['name', 'email', 'password', 'role'] as $f) {
             if (empty($data[$f])) sendError("El campo '$f' es requerido");
         }
-        if (!in_array($data['role'], ['admin', 'empleador', 'cliente'])) {
+        if (!in_array($data['role'], ['admin', 'registro_artesanos', 'cliente'], true)) {
             sendError('Rol no válido');
         }
         $userModel = new User($pdo);
@@ -42,6 +42,14 @@ class UserController {
         $userModel = new User($pdo);
         $user = $userModel->getById($id);
         if (!$user) sendError('Usuario no encontrado', 404);
+        if (isset($data['role'])) {
+            if (!in_array($data['role'], ['admin', 'registro_artesanos', 'empleador', 'cliente'], true)) {
+                sendError('Rol no válido');
+            }
+            if ($data['role'] === 'empleador' && $user['role'] !== 'empleador') {
+                sendError('El acceso de artesano solo se obtiene con una CURP autorizada.', 403);
+            }
+        }
         if (isset($data['email']) && $data['email'] !== $user['email']) {
             $existingUser = $userModel->getByEmail($data['email']);
             if ($existingUser && $existingUser['id'] != $id) {

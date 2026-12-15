@@ -12,7 +12,9 @@ switch ($method) {
                 $input['name'] ?? '',
                 $input['email'] ?? '',
                 $input['password'] ?? '',
-                $input['role'] ?? 'cliente'
+                ($input['is_artisan'] ?? false) === true,
+                $input['curp'] ?? '',
+                ($input['curp_consent'] ?? false) === true
             );
         } else {
             sendError('Ruta no encontrada', 404);

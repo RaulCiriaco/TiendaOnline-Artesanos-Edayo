@@ -21,7 +21,7 @@ function getEmailConfig() {
         'username' => getenv('EMAIL_USER') ?: '',
         'password' => getenv('EMAIL_PASSWORD') ?: '',
         'from_email' => getenv('EMAIL_FROM') ?: getenv('EMAIL_USER') ?: '',
-        'from_name' => getenv('EMAIL_FROM_NAME') ?: 'Tienda Emprendedores EDAYO'
+        'from_name' => getenv('EMAIL_FROM_NAME') ?: 'Tsiñiñi - Bordados con Alma Mazahua'
     ];
 }
 
@@ -84,18 +84,21 @@ function sendEmail($to, $subject, $body, $altBody = '') {
  * @return bool
  */
 function sendOrderConfirmation($to, $clientName, $orderId, $total, $products) {
-    $subject = "Confirmación de pedido #$orderId - Tienda Emprendedores EDAYO";
+    $subject = "Confirmación de pedido #$orderId - Tsiñiñi";
     
     $productList = '';
     foreach ($products as $item) {
-        $subtotal = $item['quantity'] * $item['price'];
+        $priceCents = (int) round((float) $item['price'] * 100);
+        $unitPrice = number_format($priceCents / 100, 2, '.', ',');
+        $subtotal = number_format($priceCents * (int) $item['quantity'] / 100, 2, '.', ',');
         $productList .= "<tr>
             <td>{$item['name']}</td>
             <td>{$item['quantity']}</td>
-            <td>\${$item['price']}</td>
+            <td>\${$unitPrice}</td>
             <td>\${$subtotal}</td>
         </tr>";
     }
+    $formattedTotal = number_format((float) $total, 2, '.', ',');
     
     $body = "
     <html>
@@ -135,12 +138,12 @@ function sendOrderConfirmation($to, $clientName, $orderId, $total, $products) {
                     </tbody>
                 </table>
                 <div class='total'>
-                    Total: <span style='color: #198754;'>$$total</span>
+                    Total: <span style='color: #198754;'>\${$formattedTotal}</span>
                 </div>
                 <p>Gracias por tu compra. Te notificaremos cuando tu pedido sea enviado.</p>
             </div>
             <div class='footer'>
-                <p>Tienda Emprendedores EDAYO Jilotepec</p>
+                <p>Tsiñiñi · Bordados con Alma Mazahua</p>
                 <p>Este es un correo automático, por favor no responder.</p>
             </div>
         </div>
@@ -183,7 +186,7 @@ function sendOrderStatusUpdate($to, $clientName, $orderId, $status) {
     
     $statusLabel = $statusLabels[$status] ?? $status;
     
-    $subject = "Actualización de tu pedido #$orderId - Tienda Emprendedores EDAYO";
+    $subject = "Actualización de tu pedido #$orderId - Tsiñiñi";
     
     $body = "
     <html>
@@ -210,7 +213,7 @@ function sendOrderStatusUpdate($to, $clientName, $orderId, $status) {
                 <p>Gracias por confiar en nosotros.</p>
             </div>
             <div class='footer'>
-                <p>Tienda Emprendedores EDAYO Jilotepec</p>
+                <p>Tsiñiñi · Bordados con Alma Mazahua</p>
                 <p>Este es un correo automático, por favor no responder.</p>
             </div>
         </div>
@@ -229,7 +232,7 @@ function sendOrderStatusUpdate($to, $clientName, $orderId, $status) {
  * @return bool
  */
 function sendWelcomeEmail($to, $name) {
-    $subject = "Bienvenido a la Tienda Emprendedores EDAYO";
+    $subject = "Bienvenido a Tsiñiñi";
     
     $body = "
     <html>
@@ -249,12 +252,12 @@ function sendWelcomeEmail($to, $name) {
             </div>
             <div class='content'>
                 <p>Hola <strong>$name</strong>,</p>
-                <p>Tu cuenta ha sido creada exitosamente en la Tienda Emprendedores EDAYO.</p>
+                <p>Tu cuenta ha sido creada exitosamente en Tsiñiñi.</p>
                 <p>Ya puedes empezar a comprar productos artesanales y apoyar a los emprendedores de nuestra comunidad.</p>
                 <p>¡Te esperamos!</p>
             </div>
             <div class='footer'>
-                <p>Tienda Emprendedores EDAYO Jilotepec</p>
+                <p>Tsiñiñi · Bordados con Alma Mazahua</p>
                 <p>Este es un correo automático, por favor no responder.</p>
             </div>
         </div>

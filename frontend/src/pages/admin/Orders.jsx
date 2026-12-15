@@ -97,7 +97,7 @@ const Orders = () => {
                         <i className="bi bi-clipboard-check"></i> Registro de Ventas
                     </span>
                     <h1>Control de Pedidos del Taller</h1>
-                    <p>Monitorea las órdenes de compra de tus clientes, valida comprobantes y actualiza el avance de entrega.</p>
+                    <p>Revisa los pedidos y actualiza su estado.</p>
                 </div>
                 <div className="d-flex align-items-center gap-2">
                     <label className="text-muted small fw-bold text-nowrap"><i className="bi bi-funnel"></i> Estado:</label>
@@ -108,10 +108,10 @@ const Orders = () => {
                         style={{ minWidth: '150px' }}
                     >
                         <option value="all">Todos los pedidos</option>
-                        <option value="pending">⏳ Pendientes</option>
-                        <option value="paid">✓ Pagados</option>
-                        <option value="delivered">♥ Entregados</option>
-                        <option value="cancelled">✕ Cancelados</option>
+                        <option value="pending">Pendientes</option>
+                        <option value="paid">Pagados</option>
+                        <option value="delivered">Entregados</option>
+                        <option value="cancelled">Cancelados</option>
                     </select>
                 </div>
             </div>
@@ -121,8 +121,7 @@ const Orders = () => {
                     <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--artisan-amber-light)', color: 'var(--artisan-amber-dark)', display: 'grid', placeItems: 'center', fontSize: '1.8rem', margin: '0 auto 1rem' }}>
                         <i className="bi bi-inbox"></i>
                     </div>
-                    <h4>No hay pedidos bajo este filtro</h4>
-                    <p className="text-muted">Prueba seleccionando otro estado en el menú superior.</p>
+                    <h4>No hay pedidos para este estado</h4>
                 </div>
             ) : (
                 <div className="table-responsive shadow-sm">

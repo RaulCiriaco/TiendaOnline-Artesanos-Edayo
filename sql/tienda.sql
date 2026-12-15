@@ -18,19 +18,20 @@ DROP TABLE IF EXISTS reviews;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS artisan_registry;
 DROP TABLE IF EXISTS users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =============================================================
 -- USUARIOS
--- Roles de la aplicacion: admin, empleador y cliente.
+-- Roles: admin, registro_artesanos, empleador y cliente.
 -- =============================================================
 CREATE TABLE users (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NULL,
-    role ENUM('admin', 'empleador', 'cliente') NOT NULL DEFAULT 'cliente',
+    role ENUM('admin', 'registro_artesanos', 'empleador', 'cliente') NOT NULL DEFAULT 'cliente',
     google_sub VARCHAR(255) NULL UNIQUE,
     maps_url VARCHAR(500) NULL,
     bio TEXT NULL,
@@ -38,6 +39,21 @@ CREATE TABLE users (
     profile_image VARCHAR(500) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_users_role (role)
+) ENGINE=InnoDB;
+
+CREATE TABLE artisan_registry (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    curp_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+    created_by INT UNSIGNED NULL,
+    claimed_user_id INT UNSIGNED NULL UNIQUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    claimed_at TIMESTAMP NULL DEFAULT NULL,
+    CONSTRAINT fk_artisan_registry_creator
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_artisan_registry_user
+        FOREIGN KEY (claimed_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_artisan_registry_claimed (claimed_at)
 ) ENGINE=InnoDB;
 
 -- =============================================================
@@ -165,6 +181,9 @@ INSERT INTO reviews (product_id, user_id, rating, comment) VALUES
     (1, 3, 5, 'Excelente calidad, el bordado es hermoso.'),
     (2, 3, 4, 'Las tazas son muy bonitas y resistentes.'),
     (3, 3, 5, 'La pulsera es preciosa.');
+
+/*
+Esquema antiguo duplicado. Se conserva como referencia, pero no debe ejecutarse.
 USE tienda_emprendedores;
 
 -- ============================================
@@ -279,3 +298,4 @@ INSERT INTO reviews (product_id, user_id, rating, comment) VALUES
 (1, 3, 5, 'Excelente calidad, el bordado es hermoso. Muy recomendado.'),
 (2, 3, 4, 'Las tazas son muy bonitas y resistentes. El diseño es único.'),
 (3, 3, 5, 'La pulsera es preciosa, me encanta. Llegó en perfecto estado.');
+*/

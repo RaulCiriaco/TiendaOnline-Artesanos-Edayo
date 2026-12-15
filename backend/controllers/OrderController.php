@@ -62,7 +62,7 @@ class OrderController {
         }
         $productModel = new Product($pdo);
         $orderModel = new Order($pdo);
-        $calculatedTotal = 0;
+        $calculatedTotalCents = 0;
         try {
             $pdo->beginTransaction();
             foreach ($data['products'] as &$item) {
@@ -83,8 +83,10 @@ class OrderController {
                 $item['images'] = json_decode($product['images'], true) ?: [];
                 $item['seller_name'] = $product['seller_name'] ?: 'Taller artesanal';
                 $item['seller_image'] = $product['seller_image'];
-                $calculatedTotal += $item['price'] * $item['quantity'];
+                $calculatedTotalCents += (int) round((float) $product['price'] * 100) * (int) $item['quantity'];
             }
+            unset($item);
+            $calculatedTotal = number_format($calculatedTotalCents / 100, 2, '.', '');
             $locations = array_values(array_unique(array_map(
                 static fn($item) => $item['seller_location'],
                 $data['products']
@@ -98,6 +100,10 @@ class OrderController {
             ];
             if (!$orderModel->create($orderData)) throw new RuntimeException('Error al crear el pedido');
             $orderId = $pdo->lastInsertId();
+            $createdAtStmt = $pdo->prepare('SELECT created_at FROM orders WHERE id = ?');
+            $createdAtStmt->execute([$orderId]);
+            $createdAt = $createdAtStmt->fetchColumn();
+            if ($createdAt === false) throw new RuntimeException('No se pudo confirmar la fecha del pedido');
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();
@@ -113,10 +119,40 @@ class OrderController {
                 }
                 foreach (array_keys($employers) as $employerId) {
                     $employer = (new User($pdo))->getById($employerId);
-                    if ($employer) sendEmployerOrderNotification($employer['email'], $employer['name'], $orderId, $client['name'], $calculatedTotal, $data['products']);
+                    if ($employer) {
+                        $employerProducts = array_values(array_filter(
+                            $data['products'],
+                            static fn($item) => (int) ($item['entrepreneur_id'] ?? 0) === (int) $employerId
+                        ));
+                        $employerTotalCents = array_reduce(
+                            $employerProducts,
+                            static fn($total, $item) => $total + (int) round((float) $item['price'] * 100) * (int) $item['quantity'],
+                            0
+                        );
+                        sendEmployerOrderNotification(
+                            $employer['email'],
+                            $employer['name'],
+                            $orderId,
+                            $client['name'],
+                            number_format($employerTotalCents / 100, 2, '.', ''),
+                            $employerProducts
+                        );
+                    }
                 }
             }
-            sendResponse(['message' => 'Pedido creado', 'order_id' => $orderId]);
+            sendResponse([
+                'message' => 'Pedido creado',
+                'order_id' => $orderId,
+                'order' => [
+                    'id' => $orderId,
+                    'created_at' => $createdAt,
+                    'status' => 'pending',
+                    'payment_method' => $orderData['payment_method'],
+                    'shipping_address' => $orderData['shipping_address'],
+                    'total' => $calculatedTotal,
+                    'products' => array_values($data['products'])
+                ]
+            ]);
         }
         sendError('Error al crear el pedido', 500);
     }
@@ -144,11 +180,18 @@ class OrderController {
             }
         }
         try {
-            $updated = $status === 'paid'
-                ? $orderModel->commitStockAndUpdateStatus($order, $status)
-                : $orderModel->updateStatus($id, $status);
+            if ($status === 'paid') {
+                $updated = $orderModel->commitStockAndUpdateStatus($id);
+            } elseif ($status === 'cancelled' && $order['status'] === 'paid') {
+                $updated = $orderModel->cancelPaidOrder($id);
+            } else {
+                $updated = $orderModel->updateStatus($id, $status, $order['status']);
+            }
         } catch (Throwable $error) {
             sendError($error->getMessage(), $error instanceof InvalidArgumentException ? 400 : 500);
+        }
+        if (!$updated) {
+            sendError('El estado del pedido cambió. Actualiza la lista e inténtalo nuevamente.', 409);
         }
         if ($updated) {
             if ($order['client_email']) {

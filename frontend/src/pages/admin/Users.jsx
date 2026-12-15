@@ -87,6 +87,9 @@ const Users = () => {
         if (role === 'empleador') {
             return <span className="badge-artisan-status status-delivered"><i className="bi bi-flower1"></i> Emprendedor Artesano</span>;
         }
+        if (role === 'registro_artesanos') {
+            return <span className="badge-artisan-status status-shipped"><i className="bi bi-person-vcard"></i> Registro de Artesanos</span>;
+        }
         return <span className="badge-artisan-status status-shipped"><i className="bi bi-person-fill"></i> Comprador</span>;
     };
 
@@ -100,7 +103,7 @@ const Users = () => {
                         <i className="bi bi-people"></i> Directorio de Comunidad
                     </span>
                     <h1>Gestión de Usuarios</h1>
-                    <p>Administra las cuentas de clientes, emprendedores artesanos y equipo de administración de EDAYO.</p>
+                    <p>Gestiona las cuentas de la tienda.</p>
                 </div>
                 <button 
                     className="btn btn-primary btn-sm" 
@@ -157,7 +160,10 @@ const Users = () => {
                                         onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                                     >
                                         <option value="cliente">Comprador (Cliente)</option>
-                                        <option value="empleador">Emprendedor Artesano</option>
+                                        {editing && users.find((user) => String(user.id) === String(editing))?.role === 'empleador' && (
+                                            <option value="empleador">Emprendedor Artesano</option>
+                                        )}
+                                        <option value="registro_artesanos">Registro de Artesanos</option>
                                         <option value="admin">Administrador General</option>
                                     </select>
                                 </div>

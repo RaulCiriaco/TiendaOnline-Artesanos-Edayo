@@ -48,7 +48,7 @@ const Reports = () => {
 
     if (loading) return <Loader />;
 
-    // Datos para gráfica de ventas mensuales con paleta artesanal
+    // Gráficas en la misma paleta de añil, tierra, maíz y verde del sitio.
     const monthlyData = {
         labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
         datasets: [
@@ -58,8 +58,8 @@ const Reports = () => {
                     const monthData = stats?.monthly_sales?.find(m => Number(m.month) === i + 1);
                     return Number(monthData?.total_sales || 0);
                 }),
-                backgroundColor: 'rgba(184, 88, 52, 0.75)',
-                borderColor: 'rgba(184, 88, 52, 1)',
+                backgroundColor: 'rgba(145, 71, 51, 0.78)',
+                borderColor: '#914733',
                 borderWidth: 2,
                 borderRadius: 8,
             },
@@ -74,13 +74,13 @@ const Reports = () => {
                 label: 'Unidades vendidas',
                 data: stats?.best_sellers?.map(p => p.total_sold || 0) || [0],
                 backgroundColor: [
-                    'rgba(184, 88, 52, 0.85)',
-                    'rgba(54, 94, 78, 0.85)',
-                    'rgba(217, 119, 6, 0.85)',
-                    'rgba(71, 85, 105, 0.85)',
-                    'rgba(142, 67, 45, 0.85)',
+                    'rgba(145, 71, 51, 0.88)',
+                    'rgba(61, 90, 72, 0.88)',
+                    'rgba(168, 116, 36, 0.88)',
+                    'rgba(52, 73, 87, 0.88)',
+                    'rgba(63, 98, 112, 0.88)',
                 ],
-                borderColor: '#ffffff',
+                borderColor: '#fffdf8',
                 borderWidth: 2,
             },
         ],
@@ -93,7 +93,8 @@ const Reports = () => {
             legend: {
                 position: 'top',
                 labels: {
-                    font: { family: "'Plus Jakarta Sans', sans-serif", weight: '600' }
+                    color: '#292b28',
+                    font: { family: "'Source Sans 3', sans-serif", weight: '600' }
                 }
             },
         },
@@ -129,7 +130,7 @@ const Reports = () => {
                         <i className="bi bi-graph-up"></i> Métricas Financieras
                     </span>
                     <h1>Reportes y Estadísticas de Ventas</h1>
-                    <p>Analiza el rendimiento comercial del año, los productos favoritos de los clientes y el impacto del taller.</p>
+                    <p>Consulta las ventas y los productos más vendidos.</p>
                 </div>
                 <div className="d-flex flex-wrap align-items-center gap-2">
                     <div className="d-flex align-items-center gap-2">
@@ -265,7 +266,7 @@ const Reports = () => {
                                 ) : (
                                     <tr>
                                         <td colSpan="4" className="text-center py-4 text-muted">
-                                            No hay registros de ventas para el año {year}.
+                                            Sin ventas para {year}.
                                         </td>
                                     </tr>
                                 )}

@@ -53,7 +53,7 @@ const Profile = () => {
                         <i className="bi bi-person-badge"></i> Identidad Artesanal
                     </span>
                         <h1>Mi Perfil y Ubicación del Taller</h1>
-                        <p>Actualiza tus datos personales y la ubicación donde tus compradores podrán recoger sus pedidos.</p>
+                        <p>Actualiza la información de tu taller.</p>
                 </div>
                 <Link className="btn btn-outline-primary btn-sm" to={`/entrepreneur/${savedUser.id}`}>
                     <i className="bi bi-box-arrow-up-right"></i> Ver mi escaparate público
@@ -67,7 +67,7 @@ const Profile = () => {
                             <i className="bi bi-pencil-square text-primary"></i> Información de tu Taller
                         </h4>
                         <p className="text-muted small mb-4">
-                            Los datos guardados aquí aparecerán en tu página pública de artesano ante los compradores.
+                            Esta información aparecerá en tu perfil público.
                         </p>
 
                         <form onSubmit={handleSubmit}>
@@ -93,7 +93,7 @@ const Profile = () => {
                                     value={formData.maps_url}
                                     onChange={(e) => setFormData({ ...formData, maps_url: e.target.value })}
                                 />
-                                <small className="text-muted">En Google Maps elige tu taller, pulsa Compartir y pega aquí el enlace.</small>
+                                <small className="text-muted">Pega aquí el enlace de Google Maps.</small>
                             </div>
 
                             <div className="mb-3">
@@ -115,7 +115,7 @@ const Profile = () => {
                                 <textarea
                                     className="form-control"
                                     rows="5"
-                                    placeholder="Comparte cómo nació tu pasión por este oficio, qué materiales empleas y qué hace únicas a tus piezas..."
+                                    placeholder="Describe tu taller y su trabajo."
                                     value={formData.bio}
                                     onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                                 />
@@ -131,7 +131,7 @@ const Profile = () => {
                                     accept="image/jpeg,image/png,image/webp,image/gif"
                                     onChange={(e) => setFormData({ ...formData, profile_image: e.target.files[0] })}
                                 />
-                                <small className="text-muted">Recomendado: Imagen cuadrada de buena iluminación.</small>
+                                <small className="text-muted">Imagen cuadrada recomendada.</small>
                             </div>
 
                             <button className="btn btn-primary" disabled={saving}>
@@ -159,7 +159,7 @@ const Profile = () => {
                             </p>
                             {formData.maps_url && <a className="btn btn-sm btn-outline-success mb-3" href={formData.maps_url} target="_blank" rel="noreferrer"><i className="bi bi-map me-1"></i> Ver ubicación en Google Maps</a>}
                             <div className="profile-bio fst-italic p-3 rounded bg-light border mb-3 small text-muted">
-                                "{formData.bio || 'Aquí aparecerá la historia de tu taller y tu pasión por la artesanía.'}"
+                                "{formData.bio || 'Descripción de tu taller.'}"
                             </div>
                             <div className="stat-line d-flex align-items-center justify-content-center gap-2">
                                 <span className="badge-artisan-status status-delivered fs-6">

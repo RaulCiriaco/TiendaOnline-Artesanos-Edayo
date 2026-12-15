@@ -11,11 +11,23 @@ function authenticate() {
     if (!$token) {
         sendError('Token no proporcionado', 401);
     }
-    $userData = validateJWT($token);
+    try {
+        $userData = validateJWT($token);
+    } catch (RuntimeException $error) {
+        error_log('No se pudo validar el token de autenticación: ' . $error->getMessage());
+        sendError('El servicio de autenticación no está configurado.', 503);
+    }
     if (!$userData) {
         sendError('Token inválido o expirado', 401);
     }
-    return $userData;
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT name, email, role FROM users WHERE id = ?');
+    $stmt->execute([$userData['id']]);
+    $currentUser = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$currentUser) {
+        sendError('La cuenta ya no está disponible.', 401);
+    }
+    return array_merge($userData, $currentUser);
 }
 
 function authorize($allowedRoles = []) {

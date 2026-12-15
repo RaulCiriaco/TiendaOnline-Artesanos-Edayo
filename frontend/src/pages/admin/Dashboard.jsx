@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/axios';
 import Loader from '../../components/common/Loader';
+import { useAuth } from '../../context/AuthContext';
 
 const Dashboard = () => {
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [productCount, setProductCount] = useState(0);
@@ -32,28 +35,30 @@ const Dashboard = () => {
             <div className="page-heading">
                 <div>
                     <span className="eyebrow">
-                        <i className="bi bi-speedometer2"></i> Taller Digital
+                        <i className="bi bi-speedometer2"></i> {isAdmin ? 'Administración' : 'Taller Digital'}
                     </span>
-                    <h1>Panel del Emprendedor</h1>
-                    <p>Monitorea en tiempo real tus ventas artesanales, pedidos recibidos y la actividad de tus piezas.</p>
+                    <h1>{isAdmin ? 'Panel Principal' : 'Panel del Emprendedor'}</h1>
+                    <p>{isAdmin ? 'Resumen general de ventas, pedidos y productos.' : 'Consulta tus ventas y pedidos.'}</p>
                 </div>
-                <div className="d-flex gap-2">
-                    <a href="/emprendedor/products" className="btn btn-primary btn-sm">
-                        <i className="bi bi-plus-circle"></i> Nueva Pieza
-                    </a>
-                    <a href="/emprendedor/orders" className="btn btn-outline-secondary btn-sm">
-                        <i className="bi bi-clipboard-check"></i> Ver Pedidos
-                    </a>
-                </div>
+                {!isAdmin && (
+                    <div className="d-flex gap-2">
+                        <a href="/emprendedor/products" className="btn btn-primary btn-sm">
+                            <i className="bi bi-plus-circle"></i> Nueva Pieza
+                        </a>
+                        <a href="/emprendedor/orders" className="btn btn-outline-secondary btn-sm">
+                            <i className="bi bi-clipboard-check"></i> Ver Pedidos
+                        </a>
+                    </div>
+                )}
             </div>
 
             {/* Tarjetas Principales de Métricas */}
             <div className="row g-4 mb-4">
                 <div className="col-md-4">
                     <div className="stat-card-artisan stat-card-terracotta">
-                        <div className="stat-title">Ganancias acumuladas</div>
+                        <div className="stat-title">{isAdmin ? 'Ventas totales' : 'Ganancias acumuladas'}</div>
                         <div className="stat-value">${Number(stats?.total_sales?.total_sales || 0).toFixed(2)}</div>
-                        <small className="opacity-75">Ventas pagadas, enviadas o entregadas</small>
+                        <small className="opacity-75">{isAdmin ? 'En toda la tienda' : 'Ventas pagadas, enviadas o entregadas'}</small>
                         <i className="bi bi-wallet2 stat-icon"></i>
                     </div>
                 </div>
@@ -67,7 +72,7 @@ const Dashboard = () => {
                 </div>
                 <div className="col-md-4">
                     <div className="stat-card-artisan stat-card-amber">
-                        <div className="stat-title">Catálogo Activo</div>
+                        <div className="stat-title">{isAdmin ? 'Productos en tienda' : 'Catálogo Activo'}</div>
                         <div className="stat-value">{productCount}</div>
                         <small className="opacity-75">Piezas artesanales en exhibición</small>
                         <i className="bi bi-palette-fill stat-icon"></i>
@@ -85,11 +90,11 @@ const Dashboard = () => {
 
             {/* Desglose por Estado de Pedido */}
             <h4 className="mb-3 d-flex align-items-center gap-2">
-                <i className="bi bi-funnel text-primary"></i> Estado de los Pedidos de tu Taller
+                <i className="bi bi-funnel text-primary"></i> {isAdmin ? 'Estado general de pedidos' : 'Estado de los Pedidos de tu Taller'}
             </h4>
             <div className="row g-3">
                 <div className="col-md-3 col-6">
-                    <div className="card shadow-sm border-0 h-100" style={{ background: '#fffbeb', borderLeft: '4px solid #d97706 !important' }}>
+                    <div className="card shadow-sm border-0 h-100" style={{ background: '#f3ead4', borderLeft: '4px solid #a87424 !important' }}>
                         <div className="card-body">
                             <div className="d-flex align-items-center justify-content-between">
                                 <span className="text-warning-emphasis fw-bold small text-uppercase">Pendientes</span>
@@ -101,7 +106,7 @@ const Dashboard = () => {
                     </div>
                 </div>
                 <div className="col-md-3 col-6">
-                    <div className="card shadow-sm border-0 h-100" style={{ background: '#ecfdf5', borderLeft: '4px solid #059669 !important' }}>
+                    <div className="card shadow-sm border-0 h-100" style={{ background: '#e7ece5', borderLeft: '4px solid #3d5a48 !important' }}>
                         <div className="card-body">
                             <div className="d-flex align-items-center justify-content-between">
                                 <span className="text-success fw-bold small text-uppercase">Pagados</span>
@@ -113,11 +118,11 @@ const Dashboard = () => {
                     </div>
                 </div>
                 <div className="col-md-3 col-6">
-                    <div className="card shadow-sm border-0 h-100" style={{ background: '#f0fdfa', borderLeft: '4px solid #0d9488 !important' }}>
+                    <div className="card shadow-sm border-0 h-100" style={{ background: '#e6eceb', borderLeft: '4px solid #3f6270 !important' }}>
                         <div className="card-body">
                             <div className="d-flex align-items-center justify-content-between">
-                                <span className="text-teal fw-bold small text-uppercase" style={{ color: '#0d9488' }}>Entregados</span>
-                                <i className="bi bi-box2-heart text-teal fs-5" style={{ color: '#0d9488' }}></i>
+                                <span className="text-teal fw-bold small text-uppercase" style={{ color: '#3f6270' }}>Entregados</span>
+                                <i className="bi bi-box2-heart text-teal fs-5" style={{ color: '#3f6270' }}></i>
                             </div>
                             <h2 className="mb-0 mt-2 fw-bold text-dark">{stats?.status_summary?.delivered || 0}</h2>
                             <small className="text-muted">Venta completada</small>
@@ -125,7 +130,7 @@ const Dashboard = () => {
                     </div>
                 </div>
                 <div className="col-md-3 col-6">
-                    <div className="card shadow-sm border-0 h-100" style={{ background: '#fff1f2', borderLeft: '4px solid #e11d48 !important' }}>
+                    <div className="card shadow-sm border-0 h-100" style={{ background: '#f1e7df', borderLeft: '4px solid #914733 !important' }}>
                         <div className="card-body">
                             <div className="d-flex align-items-center justify-content-between">
                                 <span className="text-danger fw-bold small text-uppercase">Cancelados</span>
