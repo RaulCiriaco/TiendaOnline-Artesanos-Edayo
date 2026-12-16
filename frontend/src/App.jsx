@@ -18,6 +18,7 @@ import EntrepreneurProfile from './pages/public/EntrepreneurProfile';
 
 // Páginas admin
 import Dashboard from './pages/admin/Dashboard';
+import AdminStore from './pages/admin/AdminStore';
 import Products from './pages/admin/Products';
 import Orders from './pages/admin/Orders';
 import Reports from './pages/admin/Reports';
@@ -74,6 +75,11 @@ function AppRoutes() {
                     <Route path="/admin/dashboard" element={
                         <PrivateRoute allowedRoles={['admin', 'empleador']}>
                             <Dashboard />
+                        </PrivateRoute>
+                    } />
+                    <Route path="/admin/store" element={
+                        <PrivateRoute allowedRoles={['admin']}>
+                            <AdminStore />
                         </PrivateRoute>
                     } />
                     <Route path="/admin/products" element={

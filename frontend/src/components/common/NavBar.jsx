@@ -76,6 +76,11 @@ const Navbar = () => {
                                     </Link>
                                 </li>
                                 <li className="nav-item">
+                                    <Link className="nav-link" to="/admin/store" onClick={closeMobileMenu}>
+                                        <i className="bi bi-palette"></i> Productos en tienda
+                                    </Link>
+                                </li>
+                                <li className="nav-item">
                                     <Link className="nav-link" to="/admin/artisans" onClick={closeMobileMenu}>
                                         <i className="bi bi-person-vcard"></i> Padrón de artesanos
                                     </Link>

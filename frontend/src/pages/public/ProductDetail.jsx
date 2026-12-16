@@ -4,9 +4,12 @@ import api from '../../api/axios';
 import { getImageUrl } from '../../api/axios';
 import Loader from '../../components/common/Loader';
 import Swal from 'sweetalert2';
+import { useAuth } from '../../context/AuthContext';
 
 const ProductDetail = () => {
     const { id } = useParams();
+    const { user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
     const [quantity, setQuantity] = useState(1);
@@ -26,6 +29,7 @@ const ProductDetail = () => {
     }, [id]);
 
     const addToCart = () => {
+        if (isAdmin) return;
         const cart = JSON.parse(localStorage.getItem('cart') || '[]');
         const existingItem = cart.find(item => item.id === product.id);
         if (existingItem) {
@@ -52,8 +56,8 @@ const ProductDetail = () => {
 
     return (
         <div className="container page-shell">
-            <Link to="/" className="text-decoration-none text-muted d-inline-flex align-items-center gap-2 mb-4 fw-semibold">
-                <i className="bi bi-arrow-left"></i> Volver al catálogo de piezas
+            <Link to={isAdmin ? '/admin/store' : '/'} className="text-decoration-none text-muted d-inline-flex align-items-center gap-2 mb-4 fw-semibold">
+                <i className="bi bi-arrow-left"></i> {isAdmin ? 'Volver a productos en tienda' : 'Volver al catálogo de piezas'}
             </Link>
 
             <div className="product-detail-card">
@@ -118,33 +122,39 @@ const ProductDetail = () => {
                             </p>
                         </div>
 
-                        <div className="d-flex align-items-center gap-3 pt-3 border-top mb-4">
-                            <div className="d-flex align-items-center border rounded p-1 bg-light">
+                        {isAdmin ? (
+                            <div className="alert alert-secondary mt-4" role="status">
+                                Vista de administración. Esta cuenta puede consultar el producto, pero no comprarlo.
+                            </div>
+                        ) : (
+                            <div className="d-flex align-items-center gap-3 pt-3 border-top mb-4">
+                                <div className="d-flex align-items-center border rounded p-1 bg-light">
+                                    <button
+                                        className="btn btn-sm btn-link text-dark text-decoration-none px-2 py-0 fs-5"
+                                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                                        disabled={quantity <= 1 || Number(product.stock) === 0}
+                                    >
+                                        -
+                                    </button>
+                                    <span className="px-3 fw-bold">{quantity}</span>
+                                    <button
+                                        className="btn btn-sm btn-link text-dark text-decoration-none px-2 py-0 fs-5"
+                                        onClick={() => setQuantity(Math.min(Number(product.stock), quantity + 1))}
+                                        disabled={quantity >= Number(product.stock) || Number(product.stock) === 0}
+                                    >
+                                        +
+                                    </button>
+                                </div>
                                 <button
-                                    className="btn btn-sm btn-link text-dark text-decoration-none px-2 py-0 fs-5"
-                                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                                    disabled={quantity <= 1 || Number(product.stock) === 0}
+                                    className="btn btn-primary flex-grow-1 py-2"
+                                    onClick={addToCart}
+                                    disabled={Number(product.stock) === 0}
                                 >
-                                    -
-                                </button>
-                                <span className="px-3 fw-bold">{quantity}</span>
-                                <button
-                                    className="btn btn-sm btn-link text-dark text-decoration-none px-2 py-0 fs-5"
-                                    onClick={() => setQuantity(Math.min(Number(product.stock), quantity + 1))}
-                                    disabled={quantity >= Number(product.stock) || Number(product.stock) === 0}
-                                >
-                                    +
+                                    <i className="bi bi-cart-plus-fill fs-5"></i>
+                                    {Number(product.stock) === 0 ? 'Sin existencias' : 'Agregar al carrito'}
                                 </button>
                             </div>
-                            <button
-                                className="btn btn-primary flex-grow-1 py-2"
-                                onClick={addToCart}
-                                disabled={Number(product.stock) === 0}
-                            >
-                                <i className="bi bi-cart-plus-fill fs-5"></i>
-                                {Number(product.stock) === 0 ? 'Sin existencias' : 'Agregar al carrito'}
-                            </button>
-                        </div>
+                        )}
 
                         <div className="d-flex flex-column gap-2 border-top pt-3">
                             <div className="trust-badge-item">
@@ -157,7 +167,7 @@ const ProductDetail = () => {
                             </div>
                             <div className="trust-badge-item">
                                 <i className="bi bi-heart-fill"></i>
-                                <span>Tu compra apoya de forma íntegra a familias artesanas</span>
+                                <span>{isAdmin ? 'Pieza elaborada por un taller artesanal de la comunidad' : 'Tu compra apoya de forma íntegra a familias artesanas'}</span>
                             </div>
                         </div>
                     </div>

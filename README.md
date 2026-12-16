@@ -17,7 +17,7 @@ Tienda en línea para mostrar y vender piezas artesanales de Fresno Nichi. Inclu
 - Al confirmar un pedido y al descargarlo desde **Mis pedidos**, se genera el mismo comprobante PDF con el logotipo, datos de compra, estado, ubicación de retiro y total.
 - El servidor calcula los pedidos con los precios vigentes; las ventas por artesano se calculan solo con sus piezas. Al cancelar un pedido pagado, el inventario se repone.
 - Las cuentas artesanas (`empleador`) también administran su taller desde el menú **Mi Taller**: panel, productos, pedidos, perfil y reportes.
-- El menú de administración contiene **Panel Principal**, **Padrón de artesanos** y **Reportes Generales**.
+- El menú de administración contiene **Panel Principal**, **Productos en tienda**, **Padrón de artesanos** y **Reportes Generales**. El administrador puede abrir la información de productos y del más vendido, pero no agregarlos al carrito ni comprarlos.
 - El rol `registro_artesanos` solo puede acceder al padrón.
 - Los clientes y artesanos no tienen acceso a la gestión de usuarios.
 - El diseño utiliza la marca Tsiñiñi, el logotipo, una paleta inspirada en los bordados tradicionales y un splash de entrada.

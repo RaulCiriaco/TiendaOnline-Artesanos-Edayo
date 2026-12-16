@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios';
+import { getImageUrl } from '../../api/axios';
 import Loader from '../../components/common/Loader';
 import { useAuth } from '../../context/AuthContext';
 
@@ -15,7 +17,7 @@ const Dashboard = () => {
             try {
                 const [statsResponse, productsResponse] = await Promise.all([
                     api.get('/orders/stats'),
-                    api.get('/products?mine=1')
+                    api.get(isAdmin ? '/products' : '/products?mine=1')
                 ]);
                 setStats(statsResponse.data);
                 setProductCount(productsResponse.data.length);
@@ -26,7 +28,9 @@ const Dashboard = () => {
             }
         };
         fetchStats();
-    }, []);
+    }, [isAdmin]);
+
+    const bestSeller = stats?.best_sellers?.[0];
 
     if (loading) return <Loader />;
 
@@ -71,20 +75,52 @@ const Dashboard = () => {
                     </div>
                 </div>
                 <div className="col-md-4">
+                    {isAdmin ? (
+                        <Link to="/admin/store" className="text-decoration-none">
+                            <div className="stat-card-artisan stat-card-amber h-100">
+                                <div className="stat-title">Productos en tienda</div>
+                                <div className="stat-value">{productCount}</div>
+                                <small className="opacity-75">Ver piezas disponibles</small>
+                                <i className="bi bi-palette-fill stat-icon"></i>
+                            </div>
+                        </Link>
+                    ) : (
                     <div className="stat-card-artisan stat-card-amber">
-                        <div className="stat-title">{isAdmin ? 'Productos en tienda' : 'Catálogo Activo'}</div>
+                        <div className="stat-title">Catálogo activo</div>
                         <div className="stat-value">{productCount}</div>
                         <small className="opacity-75">Piezas artesanales en exhibición</small>
                         <i className="bi bi-palette-fill stat-icon"></i>
                     </div>
+                    )}
                 </div>
                 <div className="col-md-4">
-                    <div className="stat-card-artisan stat-card-amber">
-                        <div className="stat-title">Producto más vendido</div>
-                        <div className="stat-value fs-4 text-truncate">{stats?.best_sellers?.[0]?.name || 'Sin ventas'}</div>
-                        <small className="opacity-75">{stats?.best_sellers?.[0]?.total_sold || 0} piezas vendidas</small>
-                        <i className="bi bi-trophy-fill stat-icon"></i>
-                    </div>
+                    {isAdmin && bestSeller ? (
+                        <Link to={`/product/${bestSeller.id}`} className="text-decoration-none">
+                            <div className="stat-card-artisan stat-card-amber h-100 d-flex align-items-center gap-3">
+                                {bestSeller.images?.[0] && (
+                                    <img
+                                        src={getImageUrl(bestSeller.images[0])}
+                                        alt=""
+                                        className="rounded"
+                                        style={{ width: 64, height: 64, objectFit: 'cover' }}
+                                    />
+                                )}
+                                <div className="pe-4">
+                                    <div className="stat-title">Producto más vendido</div>
+                                    <div className="stat-value fs-5">{bestSeller.name}</div>
+                                    <small className="opacity-75">{bestSeller.total_sold} piezas · Ver información</small>
+                                </div>
+                                <i className="bi bi-trophy-fill stat-icon"></i>
+                            </div>
+                        </Link>
+                    ) : (
+                        <div className="stat-card-artisan stat-card-amber">
+                            <div className="stat-title">Producto más vendido</div>
+                            <div className="stat-value fs-4 text-truncate">{bestSeller?.name || 'Sin ventas'}</div>
+                            <small className="opacity-75">{bestSeller?.total_sold || 0} piezas vendidas</small>
+                            <i className="bi bi-trophy-fill stat-icon"></i>
+                        </div>
+                    )}
                 </div>
             </div>
 
